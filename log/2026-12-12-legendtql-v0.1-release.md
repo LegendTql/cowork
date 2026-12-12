@@ -33,3 +33,19 @@ operator: LegendTql · agent: Claude Code (Opus 5.5)
 ## Next
 - Owner reviews the repo. On explicit approval: create `github.com/LegendTql/cowork` (public),
   push `main` and tag `v0.1.0`, then run the README curl one-liner against the live URL.
+
+## Notes (continued)
+- Final review (independent reviewer): 0 critical. Fixed with tests: commit hints no longer stage
+  unrelated files; curl-run update uses a private temp dir; large-file pointer check; symlinked
+  CLAUDE.md; `--help` no longer runs the update; kebab-case workstream rule added to the kit.
+- Owner checked both install methods (curl and clone) in a live demo before approving.
+- Owner approved publishing. History rewritten locally first so a name taken from account
+  details (never given by the owner) does not appear; operator recorded as LegendTql.
+
+## Done (continued)
+- Merged to `main`, tagged `v0.1.0`, published at https://github.com/LegendTql/cowork (public).
+- Verified the README's curl commands against the live repo: install, update, pinned v0.1.0.
+
+## Next
+- Workstream `v0.1-release` is finished; its STATUS.md section is removed.
+- Deferred review items: `doc/roadmap/v0.2-hardening.md` (first: a macOS run).
