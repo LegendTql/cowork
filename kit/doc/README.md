@@ -1,0 +1,15 @@
+# doc/
+
+Lasting knowledge about this project, kept current. Agents read this index to learn what exists.
+
+| Path | What it holds |
+|------|---------------|
+| `overview.md` | What the project is and how it is built right now (a snapshot, not a history). |
+| `decisions/` | One file per decision: `YYYY-MM-DD-<slug>.md` — what was chosen over what, and why. |
+| `sop/` | Repeatable procedures: when to use it, the steps, how you know it is done. |
+| `roadmap/` | Future ideas, one file per topic. A pool to draw from, not a queue. |
+
+Add a line here when you add a page.
+
+`doc/` is the working knowledge shared by the people and agents on this repo.
+If the project also has a public `docs/` folder (user-facing documentation), that stays separate.
