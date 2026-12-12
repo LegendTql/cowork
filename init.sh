@@ -109,8 +109,28 @@ install_file() {
   CHANGED=1
 }
 
+# Stops (writing nothing) if .gitignore would hide cowork files from git.
+check_ignored() {
+  local fixes="" probe
+  for probe in log/README.md doc/README.md STATUS.md; do
+    if git -C "$ROOT" check-ignore -q "$probe"; then
+      case "$probe" in
+        log/*) fixes="$fixes!/log/"$'\n''!/log/*.md'$'\n' ;;
+        doc/*) fixes="$fixes!/doc/"$'\n''!/doc/**'$'\n' ;;
+        STATUS.md) fixes="$fixes!/STATUS.md"$'\n' ;;
+      esac
+    fi
+  done
+  if [ -n "$fixes" ]; then
+    printf 'cowork: your .gitignore would hide cowork files from git, so they would never be shared.\n' >&2
+    printf 'cowork: nothing was changed. add these lines to .gitignore and re-run:\n%s' "$fixes" >&2
+    exit 1
+  fi
+}
+
 # Fails before anything is written if the install cannot be done cleanly.
 preflight() {
+  check_ignored
   if [ -e "$ROOT/AGENTS.md" ] && [ "$(marker_state "$ROOT/AGENTS.md")" = "broken" ]; then
     die "AGENTS.md has a broken cowork block (needs exactly one begin and one end marker); fix it and re-run"
   fi

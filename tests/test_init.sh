@@ -87,3 +87,54 @@ test_broken_block() {
   cmp -s "$TEST_TMP/before" "$r/AGENTS.md" || fail "AGENTS.md was modified"
   assert_no_file "$r/STATUS.md"
 }
+
+# Lines init.sh suggests after "add these lines to .gitignore and re-run:"
+suggested_lines() {
+  printf '%s\n' "$1" | awk 'found { print } /add these lines to \.gitignore/ { found = 1 }'
+}
+
+# check_ignore_cycle pattern [apply-fix]
+check_ignore_cycle() {
+  local pattern="$1" apply="${2:-}" r
+  r="$(new_repo)"
+  printf '%s\n' "$pattern" > "$r/.gitignore"
+  cd "$r"
+  run bash "$INIT"
+  assert_eq 1 "$RC" "exit code with $pattern ignored"
+  assert_text_contains "$ERR" '!/log/*.md'
+  assert_no_file "$r/STATUS.md"
+  assert_no_file "$r/AGENTS.md"
+  [ -n "$apply" ] || return 0
+  suggested_lines "$ERR" >> "$r/.gitignore"
+  run bash "$INIT"
+  assert_eq 0 "$RC" "exit code after applying suggestion ($ERR)"
+  if git check-ignore -q log/README.md; then fail "log/README.md still ignored"; fi
+}
+
+test_ignored_log_blocks() {
+  check_ignore_cycle '/log/*'
+}
+
+test_suggested_fix_works() {
+  check_ignore_cycle '/log/*' apply
+}
+
+test_ignored_dir_form() {
+  check_ignore_cycle 'log/' apply
+}
+
+test_ignored_doc_and_status() {
+  local r
+  r="$(new_repo)"
+  printf 'doc/\nSTATUS.md\n' > "$r/.gitignore"
+  cd "$r"
+  run bash "$INIT"
+  assert_eq 1 "$RC" "exit code"
+  assert_text_contains "$ERR" '!/doc/**'
+  assert_text_contains "$ERR" '!/STATUS.md'
+  suggested_lines "$ERR" >> "$r/.gitignore"
+  run bash "$INIT"
+  assert_eq 0 "$RC" "after fix ($ERR)"
+  if git check-ignore -q doc/README.md; then fail "doc/README.md still ignored"; fi
+  if git check-ignore -q STATUS.md; then fail "STATUS.md still ignored"; fi
+}
