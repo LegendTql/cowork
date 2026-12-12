@@ -3,6 +3,7 @@
 # https://github.com/LegendTql/cowork
 #
 # Usage (inside any git repo):
+#   bash <(curl -fsSL https://raw.githubusercontent.com/LegendTql/cowork/main/init.sh)
 #   bash init.sh            install the cowork kit (never overwrites existing files)
 #   bash init.sh --update   refresh the cowork rules block in AGENTS.md (same as update.sh)
 #   bash init.sh --help     show this help
@@ -13,12 +14,13 @@ POINTER='@AGENTS.md'
 CHANGED=0
 KIT=""
 ROOT=""
+BASE_URL="${COWORK_BASE_URL:-https://raw.githubusercontent.com/LegendTql/cowork/${COWORK_REF:-main}}"
 
 say() { printf '%s\n' "$*"; }
 die() { printf 'cowork: %s\n' "$*" >&2; exit 1; }
 
 usage() {
-  sed -n '2,9p' "${BASH_SOURCE[0]}" 2>/dev/null | sed 's/^# \{0,1\}//'
+  sed -n '2,10p' "${BASH_SOURCE[0]}" 2>/dev/null | sed 's/^# \{0,1\}//'
 }
 
 repo_root() {
@@ -26,15 +28,32 @@ repo_root() {
     || die "not inside a git repository (run this from your project's folder)"
 }
 
-# Sets KIT to a directory holding the kit files.
+fetch() {
+  curl -fsSL "$BASE_URL/$1" -o "$2" 2>/dev/null \
+    || die "could not download kit from $BASE_URL (failed on $1); check your network or COWORK_REF"
+}
+
+# Sets KIT to a directory holding the kit files: the kit/ next to this script
+# when run from a clone, otherwise a temp copy downloaded from BASE_URL.
+# Everything is downloaded before the target repo is touched.
 resolve_kit() {
-  local here=""
+  local here="" rel
   here="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd)" || here=""
   if [ -n "$here" ] && [ -f "$here/kit/VERSION" ]; then
     KIT="$here/kit"
     return 0
   fi
-  die "kit/ not found next to init.sh"
+  KIT="$(mktemp -d)"
+  trap 'rm -rf "$KIT"' EXIT
+  fetch kit/MANIFEST "$KIT/MANIFEST"
+  fetch kit/VERSION "$KIT/VERSION"
+  fetch kit/AGENTS.block.md "$KIT/AGENTS.block.md"
+  while IFS= read -r rel || [ -n "$rel" ]; do
+    rel="${rel%$'\r'}"
+    [ -n "$rel" ] || continue
+    mkdir -p "$(dirname "$KIT/$rel")"
+    fetch "kit/$rel" "$KIT/$rel"
+  done < "$KIT/MANIFEST"
 }
 
 # Prints none | ok | broken for the cowork markers in a file (CR-tolerant).
