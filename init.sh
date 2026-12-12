@@ -4,6 +4,7 @@
 #
 # Usage (inside any git repo):
 #   bash init.sh            install the cowork kit (never overwrites existing files)
+#   bash init.sh --update   refresh the cowork rules block in AGENTS.md (same as update.sh)
 #   bash init.sh --help     show this help
 set -euo pipefail
 
@@ -17,7 +18,7 @@ say() { printf '%s\n' "$*"; }
 die() { printf 'cowork: %s\n' "$*" >&2; exit 1; }
 
 usage() {
-  sed -n '2,8p' "${BASH_SOURCE[0]}" 2>/dev/null | sed 's/^# \{0,1\}//'
+  sed -n '2,9p' "${BASH_SOURCE[0]}" 2>/dev/null | sed 's/^# \{0,1\}//'
 }
 
 repo_root() {
@@ -150,6 +151,38 @@ install_all() {
   done < "$KIT/MANIFEST"
 }
 
+update_block() {
+  local f="$ROOT/AGENTS.md" old new tmp
+  [ -f "$f" ] || die "no AGENTS.md in this repo; run init.sh first"
+  case "$(marker_state "$f")" in
+    none) die "no cowork block in AGENTS.md; run init.sh first" ;;
+    broken) die "AGENTS.md has a broken cowork block (needs exactly one begin and one end marker); fix it and re-run" ;;
+  esac
+  old="$(tr -d '\r' < "$f" | sed -n 's/^<!-- cowork:begin v\([^ ]*\) .*/\1/p')"
+  new="$(cat "$KIT/VERSION")"
+  tmp="$(mktemp "$ROOT/.cowork-update.XXXXXX")"
+  # Replace begin..end (inclusive) with the kit block; keep every other byte.
+  # If the file uses CRLF, write the new block with CRLF too.
+  awk -v blk="$KIT/AGENTS.block.md" -v end="$END_LINE" '
+    { line = $0; cr = sub(/\r$/, "", line) }
+    !inblk && line ~ /^<!-- cowork:begin / {
+      inblk = 1
+      while ((getline b < blk) > 0) print b (cr ? "\r" : "")
+      next
+    }
+    inblk { if (line == end) inblk = 0; next }
+    { print }' "$f" > "$tmp"
+  if cmp -s "$tmp" "$f"; then
+    rm -f "$tmp"
+    say "cowork block already up to date (v$new)"
+    return 0
+  fi
+  cat "$tmp" > "$f"
+  rm -f "$tmp"
+  say "updated cowork block v$old -> v$new"
+  say "Next: git commit -am \"chore: update cowork to v$new\" && git push"
+}
+
 report() {
   if [ "$CHANGED" -eq 0 ]; then
     say "nothing to do: cowork is already installed"
@@ -162,15 +195,21 @@ report() {
 }
 
 main() {
+  local mode=install
   case "${1:-}" in
     "") ;;
+    --update) mode=update ;;
     -h | --help) usage; exit 0 ;;
     *) usage >&2; exit 1 ;;
   esac
   repo_root
   resolve_kit
-  install_all
-  report
+  if [ "$mode" = update ]; then
+    update_block
+  else
+    install_all
+    report
+  fi
 }
 
 main "$@"
