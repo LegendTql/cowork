@@ -20,7 +20,17 @@ say() { printf '%s\n' "$*"; }
 die() { printf 'cowork: %s\n' "$*" >&2; exit 1; }
 
 usage() {
-  sed -n '2,10p' "${BASH_SOURCE[0]}" 2>/dev/null | sed 's/^# \{0,1\}//'
+  cat <<'USAGE'
+cowork: shared context for people and coding agents working on the same repo.
+
+Usage (inside any git repo):
+  bash <(curl -fsSL https://raw.githubusercontent.com/LegendTql/cowork/main/init.sh)
+  bash init.sh            install the cowork kit (never overwrites existing files)
+  bash init.sh --update   refresh the cowork rules block in AGENTS.md (same as update.sh)
+  bash init.sh --help     show this help
+
+Pin a release with COWORK_REF, e.g. COWORK_REF=v0.1.0.
+USAGE
 }
 
 repo_root() {

@@ -138,3 +138,12 @@ test_ignored_doc_and_status() {
   if git check-ignore -q doc/README.md; then fail "doc/README.md still ignored"; fi
   if git check-ignore -q STATUS.md; then fail "STATUS.md still ignored"; fi
 }
+
+test_help() {
+  run bash "$INIT" --help
+  assert_eq 0 "$RC" "exit code"
+  assert_text_contains "$OUT" "--update"
+  case "$OUT" in *"set -euo"*) fail "help leaks script code" ;; esac
+  run bash <(cat "$INIT") --help
+  assert_text_contains "$OUT" "--update"
+}
