@@ -15,10 +15,11 @@ fi
 
 # Run via curl: fetch init.sh from the same place and let it do the update.
 base="${COWORK_BASE_URL:-https://raw.githubusercontent.com/LegendTql/cowork/${COWORK_REF:-main}}"
-tmp="$(mktemp)"
-trap 'rm -f "$tmp"' EXIT
-curl -fsSL "$base/init.sh" -o "$tmp" 2>/dev/null || {
+# Private temp dir, so nothing another user put in the shared temp dir is picked up.
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+curl -fsSL "$base/init.sh" -o "$tmp/init.sh" 2>/dev/null || {
   printf 'cowork: could not download %s; check your network or COWORK_REF\n' "$base/init.sh" >&2
   exit 1
 }
-bash "$tmp" --update "$@"
+bash "$tmp/init.sh" --update "$@"

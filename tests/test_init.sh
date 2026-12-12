@@ -147,3 +147,61 @@ test_help() {
   run bash <(cat "$INIT") --help
   assert_text_contains "$OUT" "--update"
 }
+
+test_commit_hint_lists_only_cowork_files() {
+  local r
+  r="$(new_repo)"
+  printf 'SECRET=1\n' > "$r/secret.env"
+  cd "$r"
+  run bash "$INIT"
+  assert_eq 0 "$RC" "exit code ($ERR)"
+  case "$OUT" in *"git add -A"*|*"secret.env"*|*"commit -a"*) fail "commit hint would stage unrelated files: $OUT" ;; esac
+  assert_text_contains "$OUT" "git add -- AGENTS.md CLAUDE.md GEMINI.md STATUS.md log/README.md"
+  # running the printed command commits only cowork files
+  eval "$(printf '%s\n' "$OUT" | grep '^  git add -- ' | sed 's/ && git push$//')"
+  assert_eq "" "$(git status --porcelain | grep -v '^?? secret.env$' || true)" "cowork files left uncommitted"
+  assert_eq "?? secret.env" "$(git status --porcelain)" "secret.env should stay untracked"
+}
+
+test_large_claude_md_idempotent() {
+  local r i
+  r="$(new_repo)"
+  { printf '@AGENTS.md\n'; for i in $(seq 1 8000); do printf 'line %s of a long CLAUDE.md file with plenty of text\n' "$i"; done; } > "$r/CLAUDE.md"
+  cd "$r"
+  for i in 1 2 3; do bash "$INIT" >/dev/null; done
+  assert_count CLAUDE.md '@AGENTS.md' 1
+}
+
+test_symlinked_claude_md() {
+  local r
+  r="$(new_repo)"
+  printf '# Rules\n' > "$r/AGENTS.md"
+  ln -s AGENTS.md "$r/CLAUDE.md"
+  cd "$r"
+  run bash "$INIT"
+  assert_eq 0 "$RC" "exit code ($ERR)"
+  assert_count AGENTS.md '@AGENTS.md' 0
+  assert_text_contains "$OUT" "skipped CLAUDE.md (same file as AGENTS.md)"
+}
+
+test_symlinked_agents_md() {
+  local r
+  r="$(new_repo)"
+  printf '# Rules\n' > "$r/CLAUDE.md"
+  ln -s CLAUDE.md "$r/AGENTS.md"
+  cd "$r"
+  run bash "$INIT"
+  assert_eq 0 "$RC" "exit code ($ERR)"
+  assert_count CLAUDE.md '@AGENTS.md' 0
+  assert_count CLAUDE.md "$(head -n 1 "$COWORK_ROOT/kit/AGENTS.block.md")" 1
+}
+
+test_unknown_argument_rejected() {
+  local r
+  r="$(new_repo)"
+  cd "$r"
+  run bash "$INIT" --update --bogus
+  assert_eq 1 "$RC" "exit code"
+  assert_text_contains "$ERR" "unknown option: --bogus"
+  assert_no_file AGENTS.md
+}

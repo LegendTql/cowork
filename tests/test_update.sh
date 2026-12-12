@@ -80,3 +80,24 @@ test_update_broken_block() {
   assert_text_contains "$ERR" "broken cowork block"
   cmp -s "$TEST_TMP/before" AGENTS.md || fail "AGENTS.md modified"
 }
+
+test_update_help_does_not_update() {
+  local r
+  r="$(new_repo)"
+  old_block > "$r/AGENTS.md"
+  cd "$r"
+  run bash "$UPDATE" --help
+  assert_eq 0 "$RC" "exit code"
+  assert_text_contains "$OUT" "Usage"
+  assert_contains AGENTS.md 'old rule'
+}
+
+test_update_commit_hint_only_agents_md() {
+  local r
+  r="$(new_repo)"
+  old_block > "$r/AGENTS.md"
+  cd "$r"
+  run bash "$UPDATE"
+  assert_text_contains "$OUT" '-- AGENTS.md'
+  case "$OUT" in *"commit -am"*|*"git add -A"*) fail "update hint stages unrelated files" ;; esac
+}

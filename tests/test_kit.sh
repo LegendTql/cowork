@@ -34,3 +34,7 @@ test_manifest_files_exist() {
 test_agents_template_placeholder() {
   assert_count "$COWORK_ROOT/kit/AGENTS.md" '{{COWORK_BLOCK}}' 1
 }
+
+test_block_names_workstream_format() {
+  assert_contains "$COWORK_ROOT/kit/AGENTS.block.md" 'kebab-case'
+}

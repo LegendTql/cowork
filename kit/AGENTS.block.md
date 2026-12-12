@@ -30,7 +30,7 @@ time. Everything needed to continue the work lives in this repo. Keep it that wa
 - Edit only your own section of `STATUS.md`.
 - A new idea outside the current task goes in `doc/roadmap/<topic>.md`; then carry on.
 
-**Workstreams**
+**Workstreams** (short kebab-case names, e.g. `auth`, `billing-refunds`)
 - Anyone may start one: append a new section at the end of `STATUS.md`, already
   claimed by you, and push.
 - When it is finished, its owner says so in a final log and deletes their own section.

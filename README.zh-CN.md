@@ -24,8 +24,9 @@ cowork 把这些上下文**放在仓库里**，变成几个所有 agent 都会�
 
 ```bash
 bash <(curl -fsSL https://raw.githubusercontent.com/LegendTql/cowork/main/init.sh)
-git add -A && git commit -m "chore: add cowork" && git push
 ```
+
+它会列出创建了哪些文件，并打印只针对这些文件的 `git add -- … && git commit …` 命令（工作区里的其他改动不会被提交）。运行它，然后 push。
 
 想先看看脚本内容？克隆到本地再运行，效果相同：
 

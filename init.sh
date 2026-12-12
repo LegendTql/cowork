@@ -12,6 +12,7 @@ set -euo pipefail
 END_LINE='<!-- cowork:end -->'
 POINTER='@AGENTS.md'
 CHANGED=0
+TOUCHED=""   # paths this run created or changed, for the commit hint
 KIT=""
 ROOT=""
 BASE_URL="${COWORK_BASE_URL:-https://raw.githubusercontent.com/LegendTql/cowork/${COWORK_REF:-main}}"
@@ -49,7 +50,10 @@ fetch() {
 resolve_kit() {
   local here="" rel
   here="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd)" || here=""
-  if [ -n "$here" ] && [ -f "$here/kit/VERSION" ]; then
+  # Trust a local kit only when this script is a real file inside a cowork clone.
+  # Under bash <(curl ...) or curl | bash it is a pipe or stdin: download instead.
+  if [ -f "${BASH_SOURCE[0]}" ] && [ -f "$here/init.sh" ] \
+    && [ -f "$here/kit/MANIFEST" ] && [ -f "$here/kit/VERSION" ]; then
     KIT="$here/kit"
     return 0
   fi
@@ -79,6 +83,12 @@ marker_state() {
     }' "$1"
 }
 
+# changed path : remember a path this run created or modified
+changed() {
+  CHANGED=1
+  TOUCHED="$TOUCHED $1"
+}
+
 ends_with_newline() {
   [ ! -s "$1" ] || [ -z "$(tail -c 1 "$1")" ]
 }
@@ -101,11 +111,11 @@ ensure_agents_block() {
   if [ ! -e "$f" ]; then
     render_agents "$f"
     say "created AGENTS.md"
-    CHANGED=1
+    changed AGENTS.md
   elif [ "$(marker_state "$f")" = "none" ]; then
     append_file "$f" "$KIT/AGENTS.block.md"
     say "appended cowork block to AGENTS.md"
-    CHANGED=1
+    changed AGENTS.md
   else
     say "skipped AGENTS.md (cowork block present)"
   fi
@@ -113,17 +123,19 @@ ensure_agents_block() {
 
 ensure_pointer() {
   local rel="$1" f="$ROOT/$1"
-  if [ ! -e "$f" ]; then
+  if [ ! -e "$f" ] && [ ! -L "$f" ]; then
     cp "$KIT/$rel" "$f"
     say "created $rel"
-    CHANGED=1
-  elif tr -d '\r' < "$f" | grep -qxF "$POINTER"; then
+    changed "$rel"
+  elif [ "$f" -ef "$ROOT/AGENTS.md" ]; then
+    say "skipped $rel (same file as AGENTS.md)"
+  elif grep -qxF -e "$POINTER" -e "$POINTER"$'\r' "$f"; then
     say "skipped $rel (already points to AGENTS.md)"
   else
     ends_with_newline "$f" || printf '\n' >> "$f"
     printf '\n%s\n' "$POINTER" >> "$f"
     say "appended $POINTER to $rel"
-    CHANGED=1
+    changed "$rel"
   fi
 }
 
@@ -136,7 +148,7 @@ install_file() {
   mkdir -p "$(dirname "$f")"
   cp "$KIT/$rel" "$f"
   say "created $rel"
-  CHANGED=1
+  changed "$rel"
 }
 
 # Stops (writing nothing) if .gitignore would hide cowork files from git.
@@ -209,7 +221,8 @@ update_block() {
   cat "$tmp" > "$f"
   rm -f "$tmp"
   say "updated cowork block v$old -> v$new"
-  say "Next: git commit -am \"chore: update cowork to v$new\" && git push"
+  say "Next:"
+  say "  git commit -m \"chore: update cowork to v$new\" -- AGENTS.md && git push"
 }
 
 report() {
@@ -218,19 +231,24 @@ report() {
     return 0
   fi
   say ""
-  say "cowork $(cat "$KIT/VERSION") installed. Next:"
-  say "  git add -A && git commit -m \"chore: add cowork\" && git push"
+  say "cowork $(cat "$KIT/VERSION") installed. Next, commit just these files:"
+  say "  git add --$TOUCHED && git commit -m \"chore: add cowork\" --$TOUCHED && git push"
   say "Then tell your agent: \"start session\"."
 }
 
 main() {
-  local mode=install
-  case "${1:-}" in
-    "") ;;
-    --update) mode=update ;;
-    -h | --help) usage; exit 0 ;;
-    *) usage >&2; exit 1 ;;
-  esac
+  local mode=install arg
+  for arg in "$@"; do
+    case "$arg" in
+      -h | --help) usage; exit 0 ;;
+    esac
+  done
+  for arg in "$@"; do
+    case "$arg" in
+      --update) mode=update ;;
+      *) printf 'cowork: unknown option: %s\n\n' "$arg" >&2; usage >&2; exit 1 ;;
+    esac
+  done
   repo_root
   resolve_kit
   if [ "$mode" = update ]; then

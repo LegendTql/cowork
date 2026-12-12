@@ -50,3 +50,33 @@ test_remote_update_bad_url() {
   assert_eq 1 "$RC" "exit code"
   assert_text_contains "$ERR" "could not download"
 }
+
+test_remote_update_ignores_planted_kit() {
+  local r t
+  r="$(new_repo)"
+  t="$(mktemp -d "$TEST_TMP/shared-tmp.XXXXXX")"
+  mkdir -p "$t/kit"
+  printf '9.9.9\n' > "$t/kit/VERSION"
+  printf '%s\n' '<!-- cowork:begin v9.9.9 (managed by update.sh, edit outside these markers) -->' 'INJECTED' '<!-- cowork:end -->' > "$t/kit/AGENTS.block.md"
+  printf '%s\n' '<!-- cowork:begin v0.0.1 (managed by update.sh, edit outside these markers) -->' 'old rule' '<!-- cowork:end -->' > "$r/AGENTS.md"
+  cd "$r"
+  export COWORK_BASE_URL="file://$COWORK_ROOT"
+  export TMPDIR="$t"
+  run bash <(cat "$COWORK_ROOT/update.sh")
+  assert_eq 0 "$RC" "exit code ($ERR)"
+  assert_not_contains AGENTS.md 'INJECTED'
+  assert_contains AGENTS.md 'Cowork protocol'
+}
+
+test_piped_init_ignores_kit_in_cwd() {
+  local r
+  r="$(new_repo)"
+  mkdir -p "$r/kit"
+  printf '9.9.9\n' > "$r/kit/VERSION"
+  cd "$r"
+  export COWORK_BASE_URL="file://$COWORK_ROOT"
+  RC=0
+  OUT="$(bash < "$COWORK_ROOT/init.sh" 2>&1)" || RC=$?
+  assert_eq 0 "$RC" "exit code ($OUT)"
+  assert_count AGENTS.md "$(head -n 1 "$COWORK_ROOT/kit/AGENTS.block.md")" 1
+}

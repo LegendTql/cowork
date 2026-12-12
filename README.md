@@ -27,8 +27,10 @@ In the root of any git repo, new or existing:
 
 ```bash
 bash <(curl -fsSL https://raw.githubusercontent.com/LegendTql/cowork/main/init.sh)
-git add -A && git commit -m "chore: add cowork" && git push
 ```
+
+It lists what it created and prints the exact `git add -- … && git commit …` command for just
+those files (nothing else in your working tree gets committed). Run it, and push.
 
 Prefer to read the script first? Clone and run it locally — same result:
 
